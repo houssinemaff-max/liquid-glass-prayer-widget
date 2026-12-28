@@ -52,57 +52,7 @@ jobs:
           done
 
       - name: Install native Glassify-style Android Home Screen Widget
-        run: |
-          cp -r android-widget/res/* android/app/src/main/res/
-          mkdir -p android/app/src/main/java/ma/liquidglass/prayerwidget
-          cp android-widget/java/ma/liquidglass/prayerwidget/*.java android/app/src/main/java/ma/liquidglass/prayerwidget/
-
-          python3 -c "
-          from pathlib import Path
-
-          # 1. Add widget description string
-          strings_path = Path('android/app/src/main/res/values/strings.xml')
-          s = strings_path.read_text(encoding='utf-8')
-          if 'widget_description' not in s:
-              s = s.replace('</resources>', '    <string name=\"widget_description\">مواقيت الصلاة بستايل الزجاج السائل</string>\n</resources>')
-              strings_path.write_text(s, encoding='utf-8')
-
-          # 2. Add permissions and AppWidgetProvider receiver in AndroidManifest.xml
-          manifest_path = Path('android/app/src/main/AndroidManifest.xml')
-          m = manifest_path.read_text(encoding='utf-8')
-
-          perms = ''
-          if 'ACCESS_COARSE_LOCATION' not in m:
-              perms += '    <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\" />\n'
-          if 'ACCESS_FINE_LOCATION' not in m:
-              perms += '    <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" />\n'
-          if 'POST_NOTIFICATIONS' not in m:
-              perms += '    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n'
-          if perms:
-              m = m.replace(
-                  '<uses-permission android:name=\"android.permission.INTERNET\" />',
-                  '<uses-permission android:name=\"android.permission.INTERNET\" />\n' + perms.rstrip('\n')
-              )
-
-          if 'PrayerWidgetProvider' not in m:
-              receiver = '''
-        <receiver
-            android:name=\".PrayerWidgetProvider\"
-            android:exported=\"true\"
-            android:label=\"@string/app_name\">
-            <intent-filter>
-                <action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\" />
-            </intent-filter>
-            <meta-data
-                android:name=\"android.appwidget.provider\"
-                android:resource=\"@xml/prayer_widget_info\" />
-        </receiver>
-    </application>'''
-              m = m.replace('</application>', receiver)
-
-          manifest_path.write_text(m, encoding='utf-8')
-          print('Widget registered cleanly in AndroidManifest.xml')
-          "
+        run: python3 android-widget/install_widget.py
 
       - name: Build Debug APK
         working-directory: android
