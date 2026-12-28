@@ -1,8 +1,9 @@
-const CACHE_NAME = 'liquid-prayer-v6';
+const CACHE_NAME = 'liquid-prayer-v7';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './liquid-glass-engine.js',
   './prayer-service.js',
   './adhan-service.js',
   './app.js',

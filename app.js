@@ -43,10 +43,15 @@
     prevPrayerLabel: document.getElementById('prev-prayer-label'),
     progressPercent: document.getElementById('progress-percent'),
     heroPrayersStrip: document.getElementById('hero-prayers-strip'),
+    heroCardClassic: document.getElementById('hero-card-classic'),
+    altWidgetHost: document.getElementById('alt-widget-host'),
+    styleChips: Array.from(document.querySelectorAll('.style-chip')),
     methodLabel: document.getElementById('method-label'),
     dataSourceLabel: document.getElementById('data-source-label'),
     prayersList: document.getElementById('prayers-list'),
     citiesGrid: document.getElementById('cities-grid'),
+    citiesCount: document.getElementById('cities-count'),
+    citySearchInput: document.getElementById('city-search-input'),
     btnOpenCities: document.getElementById('btn-open-cities'),
     btnOpenSettings: document.getElementById('btn-open-settings'),
     btnCloseSettings: document.getElementById('btn-close-settings'),
@@ -94,6 +99,7 @@
       isAutoLoc: false,
       timeFormat: '24',
       themeMode: 'auto',
+      widgetStyle: 'classic',
       cityOffsets: {},
       adhanEnabled: true,
       muezzinId: 'kazabri'
@@ -435,11 +441,126 @@
       renderPrayerRows(state);
     }
 
+    renderActiveWidgetStyle(state, formatCountdownSeconds(state.remainingSec));
     checkAdhanTrigger(state, parts);
   }
 
-  function renderCitiesGrid() {
-    el.citiesGrid.innerHTML = window.PrayerService.MOROCCO_CITIES
+  function updateStyleStripUI() {
+    el.styleChips.forEach((chip) => {
+      chip.classList.toggle('is-active', chip.dataset.widgetStyle === prefs.widgetStyle);
+    });
+  }
+
+  function renderActiveWidgetStyle(state, countdownText) {
+    const style = prefs.widgetStyle || 'classic';
+    if (style === 'classic') {
+      el.heroCardClassic.hidden = false;
+      el.altWidgetHost.hidden = true;
+      return;
+    }
+
+    el.heroCardClassic.hidden = true;
+    el.altWidgetHost.hidden = false;
+
+    const nextTime = formatDisplayTime(state.nextItem.hhmm);
+
+    if (style === 'pill') {
+      el.altWidgetHost.innerHTML = `
+        <div class="refract-glass w-pill">
+          <div class="w-pill-right">
+            <div class="w-pill-orb" aria-hidden="true">${PRAYER_ICONS[state.nextItem.key] || ''}</div>
+            <div>
+              <div class="w-pill-name">${state.nextItem.label}</div>
+              <div class="w-pill-sub">${prefs.cityName} • متبقي</div>
+            </div>
+          </div>
+          <div class="w-pill-left">
+            <span class="w-pill-time tabular">${nextTime}</span>
+            <span class="w-pill-cd tabular">${countdownText}</span>
+          </div>
+        </div>
+      `;
+    } else if (style === 'lens') {
+      const r = 108;
+      const circ = 2 * Math.PI * r;
+      const dashOffset = circ * (1 - state.progress / 100);
+      el.altWidgetHost.innerHTML = `
+        <div class="refract-glass w-lens">
+          <svg class="w-lens-ring" viewBox="0 0 240 240" aria-hidden="true">
+            <circle cx="120" cy="120" r="${r}" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="5"/>
+            <circle cx="120" cy="120" r="${r}" fill="none" stroke="var(--accent)" stroke-width="5.5"
+              stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}"/>
+          </svg>
+          <div class="w-lens-inner">
+            <span class="w-lens-city">${prefs.cityName}</span>
+            <span class="w-lens-name">${state.nextItem.label}</span>
+            <span class="w-lens-time tabular">${nextTime}</span>
+            <span class="w-lens-cd tabular">${countdownText}</span>
+          </div>
+        </div>
+      `;
+    } else if (style === 'strip') {
+      const miniHtml = state.items
+        .map((item, idx) => `
+          <div class="mini-prayer ${idx === state.nextIdx ? 'is-active' : ''}">
+            <span class="mini-prayer-name">${item.label}</span>
+            <span class="mini-prayer-time tabular">${formatShortTime(item.hhmm)}</span>
+          </div>
+        `)
+        .join('');
+      el.altWidgetHost.innerHTML = `
+        <div class="refract-glass w-strip">
+          <div class="w-strip-head">
+            <span><strong>${prefs.cityName}</strong> • القادمة: ${state.nextItem.label}</span>
+            <span class="tabular">${countdownText}</span>
+          </div>
+          <div class="w-strip-grid">${miniHtml}</div>
+        </div>
+      `;
+    } else if (style === 'duality') {
+      const hijri = el.hijriDate.textContent || '';
+      el.altWidgetHost.innerHTML = `
+        <div class="w-duality">
+          <div class="refract-glass w-dual-card">
+            <span class="w-dual-label">الصلاة القادمة</span>
+            <span class="w-dual-name">${state.nextItem.label}</span>
+            <span class="w-dual-label tabular">${nextTime}</span>
+          </div>
+          <div class="refract-glass w-dual-card">
+            <span class="w-dual-label">${prefs.cityName}</span>
+            <span class="w-dual-cd tabular">${countdownText}</span>
+            <span class="w-dual-hijri">${hijri}</span>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  function normalizeArabic(str) {
+    return (str || '')
+      .toLowerCase()
+      .replace(/[أإآ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/[\u064B-\u0652]/g, '')
+      .trim();
+  }
+
+  function renderCitiesGrid(filterQuery = '') {
+    const all = window.PrayerService.MOROCCO_CITIES;
+    const q = normalizeArabic(filterQuery);
+    const filtered = q ? all.filter((c) => normalizeArabic(c.name).includes(q)) : all;
+
+    if (el.citiesCount) {
+      el.citiesCount.textContent = q ? `(${filtered.length} من ${all.length})` : `(${all.length} مدينة)`;
+    }
+
+    if (!filtered.length) {
+      el.citiesGrid.innerHTML = '<div class="city-empty">لم يتم العثور على مدينة بهذا الاسم</div>';
+      return;
+    }
+
+    el.citiesGrid.innerHTML = filtered
       .map((city) => {
         const selected = !prefs.isAutoLoc && prefs.cityId === city.id;
         return `
@@ -452,7 +573,7 @@
 
     el.citiesGrid.querySelectorAll('.city-option').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const city = window.PrayerService.MOROCCO_CITIES.find((c) => c.id === btn.dataset.cityId);
+        const city = all.find((c) => c.id === btn.dataset.cityId);
         if (!city) return;
         prefs.cityId = city.id;
         prefs.cityName = city.name;
@@ -462,7 +583,7 @@
         prefs.isAutoLoc = false;
         savePrefs();
         updateOffsetUI();
-        renderCitiesGrid();
+        renderCitiesGrid(el.citySearchInput ? el.citySearchInput.value : '');
         closeSheets();
         loadTimesForCurrentLocation();
         showToast(`تم اختيار مدينة ${city.name}`);
@@ -697,6 +818,21 @@
       });
     });
 
+    el.styleChips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        prefs.widgetStyle = chip.dataset.widgetStyle;
+        savePrefs();
+        updateStyleStripUI();
+        updateLiveUI();
+      });
+    });
+
+    if (el.citySearchInput) {
+      el.citySearchInput.addEventListener('input', () => {
+        renderCitiesGrid(el.citySearchInput.value);
+      });
+    }
+
     el.formatButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         prefs.timeFormat = btn.dataset.format;
@@ -758,6 +894,7 @@
     populateMuezzins();
     updateAdhanUI();
     updateThemeStripUI();
+    updateStyleStripUI();
     updateFormatUI();
     updateOffsetUI();
     renderCitiesGrid();

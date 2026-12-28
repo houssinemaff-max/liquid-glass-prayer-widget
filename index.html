@@ -22,11 +22,13 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <!-- Dynamic Liquid Sky Layer Behind Glass -->
+  <!-- Dynamic Liquid Sky Layer Behind Glass (High-contrast light arcs for visible refraction) -->
   <div class="sky-canvas" aria-hidden="true">
     <div class="orb orb-1"></div>
     <div class="orb orb-2"></div>
     <div class="orb orb-3"></div>
+    <div class="light-arc light-arc-1"></div>
+    <div class="light-arc light-arc-2"></div>
   </div>
 
   <main class="app-shell">
@@ -66,8 +68,20 @@
       <span class="date-gregorian" id="gregorian-date"></span>
     </div>
 
-    <!-- Hero Liquid Glass Card -->
-    <section class="glass hero-card" aria-label="الصلاة القادمة">
+    <!-- 5-Style Liquid Glass Widget Switcher -->
+    <nav class="refract-glass style-strip" id="widget-style-strip" aria-label="اختر تصميم الودجيت">
+      <button type="button" class="style-chip is-active" data-widget-style="classic">لوح</button>
+      <button type="button" class="style-chip" data-widget-style="pill">كبسولة</button>
+      <button type="button" class="style-chip" data-widget-style="lens">عدسة</button>
+      <button type="button" class="style-chip" data-widget-style="strip">شريط</button>
+      <button type="button" class="style-chip" data-widget-style="duality">مزدوج</button>
+    </nav>
+
+    <!-- Alternate Widget Style Stage (pill | lens | strip | duality) -->
+    <section id="alt-widget-host" class="alt-widget-host" hidden aria-label="معاينة تصميم الودجيت المختار"></section>
+
+    <!-- Hero Liquid Glass Card (classic) -->
+    <section class="glass refract-glass hero-card" id="hero-card-classic" aria-label="الصلاة القادمة">
       <div class="hero-top">
         <div class="hero-title-group">
           <p class="hero-label">الصلاة القادمة</p>
@@ -246,6 +260,7 @@
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script src="./liquid-glass-engine.js"></script>
   <script src="./prayer-service.js"></script>
   <script src="./adhan-service.js"></script>
   <script src="./app.js"></script>

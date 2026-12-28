@@ -27,7 +27,7 @@ jobs:
       - name: Prepare static site
         run: |
           mkdir -p _site
-          cp index.html styles.css prayer-service.js adhan-service.js app.js manifest.json sw.js _site/
+          cp index.html styles.css liquid-glass-engine.js prayer-service.js adhan-service.js app.js manifest.json sw.js _site/
           cp -r icons _site/icons
 
       - name: Setup Pages

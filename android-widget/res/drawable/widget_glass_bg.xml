@@ -1,14 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <corners android:radius="26dp" />
-    <gradient
-        android:angle="135"
-        android:startColor="#5C203850"
-        android:centerColor="#4613263A"
-        android:endColor="#52162F42"
-        android:type="linear" />
-    <stroke
-        android:width="1.2dp"
-        android:color="#78FFFFFF" />
-</shape>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Outer prismatic caustic rim (cyan -> clear -> warm amber) -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="28dp" />
+            <gradient
+                android:angle="135"
+                android:startColor="#CCFFFFFF"
+                android:centerColor="#458CDFFF"
+                android:endColor="#99FFD2A6"
+                android:type="linear" />
+        </shape>
+    </item>
+    <!-- Translucent refractive optical body -->
+    <item
+        android:left="1.2dp"
+        android:top="1.2dp"
+        android:right="1.2dp"
+        android:bottom="1.2dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="27dp" />
+            <gradient
+                android:angle="135"
+                android:startColor="#552D4B6A"
+                android:centerColor="#3E14293F"
+                android:endColor="#4C1D3549"
+                android:type="linear" />
+        </shape>
+    </item>
+    <!-- Top inner specular sheen -->
+    <item
+        android:left="2dp"
+        android:top="2dp"
+        android:right="2dp"
+        android:bottom="58dp">
+        <shape android:shape="rectangle">
+            <corners
+                android:topLeftRadius="25dp"
+                android:topRightRadius="25dp"
+                android:bottomLeftRadius="14dp"
+                android:bottomRightRadius="14dp" />
+            <gradient
+                android:angle="270"
+                android:startColor="#34FFFFFF"
+                android:endColor="#00FFFFFF"
+                android:type="linear" />
+        </shape>
+    </item>
+</layer-list>
