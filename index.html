@@ -164,7 +164,14 @@
       <span>تحديد موقعي تلقائياً (GPS)</span>
     </button>
 
-    <p class="section-label">مدن المغرب</p>
+    <p class="section-label">مدن المغرب <span id="cities-count">(78 مدينة)</span></p>
+    <div class="city-search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"/>
+        <path d="m20 20-3.5-3.5"/>
+      </svg>
+      <input type="search" id="city-search-input" class="city-search-input" placeholder="ابحث عن مدينتك (مثلاً: تطوان، الحسيمة، ورزازات...)" autocomplete="off" />
+    </div>
     <div class="cities-grid" id="cities-grid">
       <!-- Populated dynamically by app.js -->
     </div>
