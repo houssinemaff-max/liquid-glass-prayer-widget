@@ -470,6 +470,24 @@
     });
   }
 
+  function syncNativeWidget() {
+    if (!currentData || !window.PrayerWidgetBridge || typeof window.PrayerWidgetBridge.sync !== 'function') {
+      return;
+    }
+    try {
+      window.PrayerWidgetBridge.sync(JSON.stringify({
+        cityName: prefs.cityName,
+        timezone: currentData.timezone || prefs.timezone || window.PrayerService.MOROCCO_TZ,
+        lat: prefs.lat,
+        lng: prefs.lng,
+        offsetMin: getActiveOffset(),
+        timings: currentData.timings
+      }));
+    } catch {
+      // Ignore bridge errors in browser mode
+    }
+  }
+
   async function loadTimesForCurrentLocation() {
     const tz = prefs.timezone || window.PrayerService.MOROCCO_TZ;
     const now = new Date();
@@ -499,6 +517,7 @@
     const state = getScheduleState(timings, nowSec);
     renderPrayerRows(state);
     updateLiveUI();
+    syncNativeWidget();
   }
 
   function applyDetectedCoordinates(lat, lng, fallbackCityName, fallbackTz, methodLabel) {
@@ -595,6 +614,7 @@
       const state = getScheduleState(getAdjustedTimings(), nowSec);
       renderPrayerRows(state);
       updateLiveUI();
+      syncNativeWidget();
     }
   }
 

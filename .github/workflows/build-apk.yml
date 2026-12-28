@@ -51,12 +51,58 @@ jobs:
             cp icons/icon-192.png "android/app/src/main/res/$density/ic_launcher_foreground.png"
           done
 
-      - name: Enable internet, location and notification permissions
+      - name: Install native Glassify-style Android Home Screen Widget
         run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          if ! grep -q "ACCESS_COARSE_LOCATION" "$MANIFEST"; then
-            sed -i '/<uses-permission android:name="android.permission.INTERNET" \/>/a\    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" \/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" \/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" \/>' "$MANIFEST"
-          fi
+          cp -r android-widget/res/* android/app/src/main/res/
+          mkdir -p android/app/src/main/java/ma/liquidglass/prayerwidget
+          cp android-widget/java/ma/liquidglass/prayerwidget/*.java android/app/src/main/java/ma/liquidglass/prayerwidget/
+
+          python3 -c "
+          from pathlib import Path
+
+          # 1. Add widget description string
+          strings_path = Path('android/app/src/main/res/values/strings.xml')
+          s = strings_path.read_text(encoding='utf-8')
+          if 'widget_description' not in s:
+              s = s.replace('</resources>', '    <string name=\"widget_description\">مواقيت الصلاة بستايل الزجاج السائل</string>\n</resources>')
+              strings_path.write_text(s, encoding='utf-8')
+
+          # 2. Add permissions and AppWidgetProvider receiver in AndroidManifest.xml
+          manifest_path = Path('android/app/src/main/AndroidManifest.xml')
+          m = manifest_path.read_text(encoding='utf-8')
+
+          perms = ''
+          if 'ACCESS_COARSE_LOCATION' not in m:
+              perms += '    <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\" />\n'
+          if 'ACCESS_FINE_LOCATION' not in m:
+              perms += '    <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" />\n'
+          if 'POST_NOTIFICATIONS' not in m:
+              perms += '    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n'
+          if perms:
+              m = m.replace(
+                  '<uses-permission android:name=\"android.permission.INTERNET\" />',
+                  '<uses-permission android:name=\"android.permission.INTERNET\" />\n' + perms.rstrip('\n')
+              )
+
+          if 'PrayerWidgetProvider' not in m:
+              receiver = '''
+        <receiver
+            android:name=\".PrayerWidgetProvider\"
+            android:exported=\"true\"
+            android:label=\"@string/app_name\">
+            <intent-filter>
+                <action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\" />
+            </intent-filter>
+            <meta-data
+                android:name=\"android.appwidget.provider\"
+                android:resource=\"@xml/prayer_widget_info\" />
+        </receiver>
+    </application>'''
+              m = m.replace('</application>', receiver)
+
+          manifest_path.write_text(m, encoding='utf-8')
+          print('Widget registered cleanly in AndroidManifest.xml')
+          "
 
       - name: Build Debug APK
         working-directory: android
@@ -77,16 +123,16 @@ jobs:
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0
-          name: "مواقيت الصلاة — الزجاج السائل v1.1.0"
+          tag_name: v1.2.0
+          name: "مواقيت الصلاة — الزجاج السائل v1.2.0"
           body: |
-            ### تحميل تطبيق أندرويد (APK)
-            حمّل ملف **`liquid-glass-prayer-widget.apk`** من قسم **Assets** بالأسفل وثبّته مباشرة على هاتفك الأندرويد.
+            ### تحميل تطبيق أندرويد (APK) مع الودجيت الأصلي
+            حمّل ملف **`liquid-glass-prayer-widget.apk`** من قسم **Assets** بالأسفل وثبّته على هاتفك الأندرويد.
 
-            #### الجديد في هذا الإصدار:
-            - شريط مدمج لجميع الصلوات داخل البطاقة الرئيسية مع تمييز الصلاة الحالية وإخفات البقية.
-            - تنبيه الأذان التلقائي مع 8 أصوات مؤذنين (عمر القزابري، كمال المرعوش، ياسر الدوسري، ناصر القطامي، المنشاوي، العفاسي، عبد الباسط، والحرم النبوي).
-            - إصلاح بناء APK ونشره مباشرة في صفحة Releases.
+            #### الجديد في v1.2.0:
+            - **ودجيت أندرويد أصلي للشاشة الرئيسية (Glassify / Liquid Glass):** اضغط مطولاً على خلفية الشاشة ← **الأدوات (Widgets)** ← **مواقيت الصلاة** لإضافته بحجم `4×2` قابل لتغيير المقاس.
+            - يعرض الصلاة القادمة والمدينة وجميع الصلوات الست مع إبراز الصلاة القادمة وإخفات البقية.
+            - تحديث تلقائي للمواقيت عبر وزارة الأوقاف (`method=21` و`Africa/Casablanca`) وتزامن فوري عند تغيير المدينة أو التصحيح داخل التطبيق.
           files: liquid-glass-prayer-widget.apk
           draft: false
           prerelease: false

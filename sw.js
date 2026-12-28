@@ -1,4 +1,4 @@
-const CACHE_NAME = 'liquid-prayer-v5';
+const CACHE_NAME = 'liquid-prayer-v6';
 const STATIC_ASSETS = [
   './',
   './index.html',
