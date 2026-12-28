@@ -1,0 +1,12 @@
+{
+  "appId": "ma.liquidglass.prayerwidget",
+  "appName": "مواقيت الصلاة",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#091828"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

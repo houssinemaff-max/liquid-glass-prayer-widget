@@ -1,0 +1,611 @@
+/**
+ * Liquid Glass Prayer Times Widget — Main Application Logic
+ * Uses official Morocco (Africa/Casablanca) wall-clock time for accurate countdown,
+ * per-city Habous minute offset tuning, and GPS + IP geolocation fallback.
+ */
+(function () {
+  'use strict';
+
+  const STORAGE_KEY = 'liquid_prayer_prefs_v2';
+
+  const THEME_COLORS = {
+    fajr: '#1f4b6e',
+    day: '#6fb7e9',
+    maghrib: '#7c3230',
+    night: '#0b2440'
+  };
+
+  const PRAYER_ICONS = {
+    Fajr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2M5.6 6.6l1.4 1.4M18.4 6.6 17 8M4 17h16M8 17a4 4 0 0 1 8 0"/><path d="M9 21h6" stroke-opacity="0.5"/></svg>',
+    Sunrise: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v5m0-5-2.5 2.5M12 2l2.5 2.5M4.9 10.9l1.4 1.4M19.1 10.9l-1.4 1.4M3 18h18M7 18a5 5 0 0 1 10 0"/></svg>',
+    Dhuhr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
+    Asr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="11" r="3.6"/><path d="M12 3v2M5 11H3M21 11h-2M6.3 5.3l1.4 1.4M17.7 5.3l-1.4 1.4M4 18h16"/></svg>',
+    Maghrib: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10V5m0 5-2.5-2.5M12 10l2.5-2.5M3 18h18M7 18a5 5 0 0 1 10 0"/><path d="M7 21h10" stroke-opacity="0.5"/></svg>',
+    Isha: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.2 14.7A8 8 0 0 1 9.3 3.8a8.5 8.5 0 1 0 10.9 10.9Z"/><path d="M17.5 6.5h.01M19.5 9.5h.01" stroke-width="2.4"/></svg>'
+  };
+
+  // DOM References
+  const el = {
+    html: document.documentElement,
+    metaTheme: document.getElementById('meta-theme-color'),
+    cityLabel: document.getElementById('current-city-label'),
+    hijriDate: document.getElementById('hijri-date'),
+    gregorianDate: document.getElementById('gregorian-date'),
+    nextPrayerName: document.getElementById('next-prayer-name'),
+    nextPrayerTime: document.getElementById('next-prayer-time'),
+    countdownTimer: document.getElementById('countdown-timer'),
+    progressBar: document.getElementById('progress-bar'),
+    progressFill: document.getElementById('progress-fill'),
+    prevPrayerLabel: document.getElementById('prev-prayer-label'),
+    progressPercent: document.getElementById('progress-percent'),
+    methodLabel: document.getElementById('method-label'),
+    dataSourceLabel: document.getElementById('data-source-label'),
+    prayersList: document.getElementById('prayers-list'),
+    citiesGrid: document.getElementById('cities-grid'),
+    btnOpenCities: document.getElementById('btn-open-cities'),
+    btnOpenSettings: document.getElementById('btn-open-settings'),
+    btnCloseSettings: document.getElementById('btn-close-settings'),
+    btnRefreshGps: document.getElementById('btn-refresh-gps'),
+    btnUseGps: document.getElementById('btn-use-gps'),
+    btnOffsetMinus: document.getElementById('btn-offset-minus'),
+    btnOffsetPlus: document.getElementById('btn-offset-plus'),
+    offsetValue: document.getElementById('offset-value'),
+    offsetHint: document.getElementById('offset-hint'),
+    btnInstallApp: document.getElementById('btn-install-app'),
+    installBtnLabel: document.getElementById('install-btn-label'),
+    btnCloseInstall: document.getElementById('btn-close-install'),
+    sheetBackdrop: document.getElementById('sheet-backdrop'),
+    settingsSheet: document.getElementById('settings-sheet'),
+    installSheet: document.getElementById('install-sheet'),
+    toast: document.getElementById('toast'),
+    themeChips: Array.from(document.querySelectorAll('.theme-chip')),
+    formatButtons: Array.from(document.querySelectorAll('[data-format]'))
+  };
+
+  // App State
+  let prefs = loadPrefs();
+  let currentData = null;
+  let deferredInstallPrompt = null;
+  let toastTimeout = null;
+  let lastLoadedDayKey = '';
+  let isLocating = false;
+
+  function loadPrefs() {
+    const defaults = {
+      cityId: 'casablanca',
+      cityName: 'الدار البيضاء',
+      lat: 33.5731,
+      lng: -7.5898,
+      timezone: window.PrayerService.MOROCCO_TZ,
+      isAutoLoc: false,
+      timeFormat: '24',
+      themeMode: 'auto',
+      cityOffsets: {}
+    };
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (!saved) return defaults;
+      return {
+        ...defaults,
+        ...saved,
+        cityOffsets: saved.cityOffsets && typeof saved.cityOffsets === 'object' ? saved.cityOffsets : {}
+      };
+    } catch {
+      return defaults;
+    }
+  }
+
+  function savePrefs() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function getActiveOffset() {
+    const key = prefs.cityId || 'custom';
+    return Number(prefs.cityOffsets[key] || 0);
+  }
+
+  function getAdjustedTimings() {
+    if (!currentData) return null;
+    const offset = getActiveOffset();
+    if (!offset) return currentData.timings;
+    const adjusted = {};
+    for (const key of Object.keys(currentData.timings)) {
+      adjusted[key] = window.PrayerService.applyMinuteOffset(currentData.timings[key], offset);
+    }
+    return adjusted;
+  }
+
+  function updateOffsetUI() {
+    const val = getActiveOffset();
+    const label = val > 0 ? `+${val}` : String(val);
+    if (el.offsetValue) el.offsetValue.textContent = label;
+    if (el.offsetHint) {
+      el.offsetHint.textContent =
+        val === 0
+          ? 'ضبط مطابق لوزارة الأوقاف (0 د)'
+          : `تصحيح مخصّص للمدينة (${label} دقيقة)`;
+    }
+  }
+
+  function showToast(message) {
+    el.toast.textContent = message;
+    el.toast.classList.add('is-visible');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+      el.toast.classList.remove('is-visible');
+    }, 3200);
+  }
+
+  function setLocatingState(active) {
+    isLocating = active;
+    el.btnRefreshGps.classList.toggle('is-locating', active);
+    el.btnUseGps.classList.toggle('is-locating', active);
+    el.btnRefreshGps.disabled = active;
+    el.btnUseGps.disabled = active;
+  }
+
+  // Convert HH:MM in city's timezone to minutes since midnight
+  function toMinutes(hhmm) {
+    const [h, m] = hhmm.split(':').map(Number);
+    return h * 60 + m;
+  }
+
+  function formatDisplayTime(hhmm) {
+    const [h, m] = hhmm.split(':').map(Number);
+    const mm = String(m).padStart(2, '0');
+    if (prefs.timeFormat === '12') {
+      const period = h >= 12 ? 'م' : 'ص';
+      const h12 = h % 12 === 0 ? 12 : h % 12;
+      return `${h12}:${mm} ${period}`;
+    }
+    return `${String(h).padStart(2, '0')}:${mm}`;
+  }
+
+  function formatCountdownSeconds(totalSec) {
+    const s = Math.max(0, Math.floor(totalSec));
+    const hours = String(Math.floor(s / 3600)).padStart(2, '0');
+    const minutes = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+    const seconds = String(s % 60).padStart(2, '0');
+    return `${hours}:${minutes}:${seconds}`;
+  }
+
+  function getNowSecondsInTz(now, tz) {
+    const parts = window.PrayerService.getDatePartsInTz(now, tz);
+    return {
+      parts,
+      nowSec: parts.hour * 3600 + parts.minute * 60 + parts.second
+    };
+  }
+
+  function detectAutoTheme(timings, nowSec) {
+    const fajr = toMinutes(timings.Fajr) * 60;
+    const sunrise = toMinutes(timings.Sunrise) * 60;
+    const maghrib = toMinutes(timings.Maghrib) * 60;
+    const isha = toMinutes(timings.Isha) * 60;
+
+    if (nowSec >= fajr && nowSec < sunrise) return 'fajr';
+    if (nowSec >= sunrise && nowSec < maghrib) return 'day';
+    if (nowSec >= maghrib && nowSec < isha) return 'maghrib';
+    return 'night';
+  }
+
+  function applyTheme(themeName) {
+    el.html.setAttribute('data-theme', themeName);
+    if (el.metaTheme && THEME_COLORS[themeName]) {
+      el.metaTheme.setAttribute('content', THEME_COLORS[themeName]);
+    }
+  }
+
+  function updateThemeStripUI() {
+    el.themeChips.forEach((chip) => {
+      chip.classList.toggle('is-active', chip.dataset.themeMode === prefs.themeMode);
+    });
+  }
+
+  function updateFormatUI() {
+    el.formatButtons.forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.format === prefs.timeFormat);
+    });
+  }
+
+  function renderGregorianDate(now, tz) {
+    try {
+      el.gregorianDate.textContent = new Intl.DateTimeFormat('ar-MA', {
+        timeZone: tz,
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long'
+      }).format(now);
+    } catch {
+      el.gregorianDate.textContent = now.toLocaleDateString('ar');
+    }
+  }
+
+  function getScheduleState(timings, nowSec) {
+    const items = window.PrayerService.PRAYER_META.map((p) => {
+      const hhmm = timings[p.key];
+      return {
+        ...p,
+        hhmm,
+        secOfDay: toMinutes(hhmm) * 60
+      };
+    });
+
+    let nextIdx = items.findIndex((item) => item.secOfDay > nowSec);
+    let prevItem;
+    let nextItem;
+    let prevSec;
+    let nextSec;
+
+    if (nextIdx === -1) {
+      // After Isha -> next is tomorrow's Fajr
+      nextIdx = 0;
+      prevItem = items[items.length - 1];
+      nextItem = items[0];
+      prevSec = prevItem.secOfDay;
+      nextSec = nextItem.secOfDay + 86400;
+    } else if (nextIdx === 0) {
+      // Before Fajr -> previous is yesterday's Isha
+      prevItem = items[items.length - 1];
+      nextItem = items[0];
+      prevSec = prevItem.secOfDay - 86400;
+      nextSec = nextItem.secOfDay;
+    } else {
+      prevItem = items[nextIdx - 1];
+      nextItem = items[nextIdx];
+      prevSec = prevItem.secOfDay;
+      nextSec = nextItem.secOfDay;
+    }
+
+    const totalSpan = Math.max(1, nextSec - prevSec);
+    const elapsed = Math.max(0, Math.min(totalSpan, nowSec - prevSec));
+    const progress = Math.round((elapsed / totalSpan) * 100);
+    const remainingSec = Math.max(0, nextSec - nowSec);
+
+    return { items, nextIdx, prevItem, nextItem, progress, remainingSec, nowSec };
+  }
+
+  function renderPrayerRows(state) {
+    el.prayersList.innerHTML = state.items
+      .map((item, idx) => {
+        const isNext = idx === state.nextIdx;
+        const isPassed = item.secOfDay <= state.nowSec;
+        const classes = ['prayer-row'];
+        if (isNext) classes.push('is-next');
+        else if (isPassed) classes.push('is-passed');
+
+        return `
+          <div class="${classes.join(' ')}" data-prayer="${item.key}">
+            <div class="prayer-icon" aria-hidden="true">${PRAYER_ICONS[item.key] || ''}</div>
+            <div class="prayer-name-wrap">
+              <span class="prayer-name">${item.label}</span>
+              ${isNext ? '<span class="prayer-badge">القادمة</span>' : ''}
+            </div>
+            <span class="prayer-time tabular">${formatDisplayTime(item.hhmm)}</span>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function updateLiveUI() {
+    if (!currentData) return;
+    const tz = currentData.timezone || prefs.timezone || window.PrayerService.MOROCCO_TZ;
+    const now = new Date();
+    const { parts, nowSec } = getNowSecondsInTz(now, tz);
+
+    // Reload if day rolled over in target timezone
+    if (lastLoadedDayKey && parts.dateKey !== lastLoadedDayKey) {
+      loadTimesForCurrentLocation();
+      return;
+    }
+
+    const timings = getAdjustedTimings();
+    renderGregorianDate(now, tz);
+    const state = getScheduleState(timings, nowSec);
+
+    el.nextPrayerName.textContent = state.nextItem.label;
+    el.nextPrayerTime.textContent = formatDisplayTime(state.nextItem.hhmm);
+    el.countdownTimer.textContent = formatCountdownSeconds(state.remainingSec);
+    el.prevPrayerLabel.textContent = `السابقة: ${state.prevItem.label}`;
+    el.progressPercent.textContent = `${state.progress}%`;
+    el.progressFill.style.width = `${state.progress}%`;
+    el.progressBar.setAttribute('aria-valuenow', String(state.progress));
+
+    const activeTheme =
+      prefs.themeMode === 'auto' ? detectAutoTheme(timings, nowSec) : prefs.themeMode;
+    applyTheme(activeTheme);
+
+    const currentNextRow = el.prayersList.querySelector('.is-next');
+    if (!currentNextRow || currentNextRow.dataset.prayer !== state.nextItem.key) {
+      renderPrayerRows(state);
+    }
+  }
+
+  function renderCitiesGrid() {
+    el.citiesGrid.innerHTML = window.PrayerService.MOROCCO_CITIES
+      .map((city) => {
+        const selected = !prefs.isAutoLoc && prefs.cityId === city.id;
+        return `
+          <button type="button" class="city-option ${selected ? 'is-selected' : ''}" data-city-id="${city.id}">
+            ${city.name}
+          </button>
+        `;
+      })
+      .join('');
+
+    el.citiesGrid.querySelectorAll('.city-option').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const city = window.PrayerService.MOROCCO_CITIES.find((c) => c.id === btn.dataset.cityId);
+        if (!city) return;
+        prefs.cityId = city.id;
+        prefs.cityName = city.name;
+        prefs.lat = city.lat;
+        prefs.lng = city.lng;
+        prefs.timezone = window.PrayerService.MOROCCO_TZ;
+        prefs.isAutoLoc = false;
+        savePrefs();
+        updateOffsetUI();
+        renderCitiesGrid();
+        closeSheets();
+        loadTimesForCurrentLocation();
+        showToast(`تم اختيار مدينة ${city.name}`);
+      });
+    });
+  }
+
+  async function loadTimesForCurrentLocation() {
+    const tz = prefs.timezone || window.PrayerService.MOROCCO_TZ;
+    const now = new Date();
+    const parts = window.PrayerService.getDatePartsInTz(now, tz);
+    lastLoadedDayKey = parts.dateKey;
+
+    el.cityLabel.textContent = prefs.cityName;
+    el.dataSourceLabel.textContent = 'جاري التحديث...';
+
+    const data = await window.PrayerService.fetchPrayerTimes(prefs.lat, prefs.lng, now, tz);
+    currentData = data;
+
+    el.hijriDate.textContent = data.hijri || '—';
+    el.methodLabel.textContent = data.methodName || 'وزارة الأوقاف والشؤون الإسلامية';
+
+    if (data.source === 'live') {
+      const isMorocco = (data.timezone || tz) === window.PrayerService.MOROCCO_TZ;
+      el.dataSourceLabel.textContent = isMorocco ? 'مباشر • توقيت المغرب' : 'مباشر • التوقيت المحلي';
+    } else if (data.source === 'cache') {
+      el.dataSourceLabel.textContent = 'محفوظ محلياً';
+    } else {
+      el.dataSourceLabel.textContent = 'حساب دون إنترنت';
+    }
+
+    const timings = getAdjustedTimings();
+    const { nowSec } = getNowSecondsInTz(new Date(), data.timezone || tz);
+    const state = getScheduleState(timings, nowSec);
+    renderPrayerRows(state);
+    updateLiveUI();
+  }
+
+  function applyDetectedCoordinates(lat, lng, fallbackCityName, fallbackTz, methodLabel) {
+    const { city: nearest, distanceKm } = window.PrayerService.findNearestCity(lat, lng);
+    if (distanceKm <= 250) {
+      prefs.cityId = nearest.id;
+      prefs.cityName = nearest.name;
+      prefs.lat = lat;
+      prefs.lng = lng;
+      prefs.timezone = window.PrayerService.MOROCCO_TZ;
+      prefs.isAutoLoc = true;
+      savePrefs();
+      updateOffsetUI();
+      renderCitiesGrid();
+      closeSheets();
+      loadTimesForCurrentLocation();
+      showToast(`تم تحديد موقعك (${methodLabel}): ${nearest.name}`);
+    } else {
+      prefs.cityId = 'custom';
+      prefs.cityName = fallbackCityName || 'موقعي الحالي';
+      prefs.lat = lat;
+      prefs.lng = lng;
+      prefs.timezone = fallbackTz || window.PrayerService.MOROCCO_TZ;
+      prefs.isAutoLoc = true;
+      savePrefs();
+      updateOffsetUI();
+      renderCitiesGrid();
+      closeSheets();
+      loadTimesForCurrentLocation();
+      showToast(`تم تحديد موقعك (${methodLabel}): ${prefs.cityName}`);
+    }
+  }
+
+  function getBrowserGPS() {
+    return new Promise((resolve, reject) => {
+      if (!navigator.geolocation) {
+        reject(new Error('UNSUPPORTED'));
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: false,
+        timeout: 6000,
+        maximumAge: 300000
+      });
+    });
+  }
+
+  async function requestAutoLocation() {
+    if (isLocating) return;
+    setLocatingState(true);
+    el.dataSourceLabel.textContent = 'جاري تحديد الموقع...';
+
+    // 1) Try real browser GPS first
+    try {
+      const pos = await getBrowserGPS();
+      setLocatingState(false);
+      applyDetectedCoordinates(
+        pos.coords.latitude,
+        pos.coords.longitude,
+        'موقعي الحالي',
+        window.PrayerService.MOROCCO_TZ,
+        'GPS'
+      );
+      return;
+    } catch {
+      // Fall through cleanly to IP geolocation backup
+    }
+
+    // 2) Automatic fallback to IP geolocation (works even without GPS / HTTPS)
+    try {
+      const ipLoc = await window.PrayerService.detectLocationByIP();
+      setLocatingState(false);
+      applyDetectedCoordinates(
+        ipLoc.lat,
+        ipLoc.lng,
+        ipLoc.city || 'موقعي الحالي',
+        ipLoc.timezone,
+        'الشبكة'
+      );
+    } catch {
+      setLocatingState(false);
+      showToast('تعذّر تحديد الموقع تلقائياً — يرجى اختيار مدينتك من القائمة');
+      updateLiveUI();
+    }
+  }
+
+  function adjustCityOffset(delta) {
+    const key = prefs.cityId || 'custom';
+    const nextVal = Math.max(-15, Math.min(15, getActiveOffset() + delta));
+    prefs.cityOffsets[key] = nextVal;
+    savePrefs();
+    updateOffsetUI();
+    if (currentData) {
+      const tz = currentData.timezone || prefs.timezone || window.PrayerService.MOROCCO_TZ;
+      const { nowSec } = getNowSecondsInTz(new Date(), tz);
+      const state = getScheduleState(getAdjustedTimings(), nowSec);
+      renderPrayerRows(state);
+      updateLiveUI();
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+   * Sheets Management
+   * -------------------------------------------------------------------------- */
+  function openSheet(sheetEl) {
+    closeSheets();
+    el.sheetBackdrop.classList.add('is-open');
+    el.sheetBackdrop.setAttribute('aria-hidden', 'false');
+    sheetEl.classList.add('is-open');
+    sheetEl.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeSheets() {
+    el.sheetBackdrop.classList.remove('is-open');
+    el.sheetBackdrop.setAttribute('aria-hidden', 'true');
+    [el.settingsSheet, el.installSheet].forEach((s) => {
+      s.classList.remove('is-open');
+      s.setAttribute('aria-hidden', 'true');
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+   * Event Listeners & PWA Install
+   * -------------------------------------------------------------------------- */
+  function bindEvents() {
+    el.btnOpenCities.addEventListener('click', () => openSheet(el.settingsSheet));
+    el.btnOpenSettings.addEventListener('click', () => openSheet(el.settingsSheet));
+    el.btnCloseSettings.addEventListener('click', closeSheets);
+    el.btnCloseInstall.addEventListener('click', closeSheets);
+    el.sheetBackdrop.addEventListener('click', closeSheets);
+
+    el.btnRefreshGps.addEventListener('click', requestAutoLocation);
+    el.btnUseGps.addEventListener('click', requestAutoLocation);
+
+    el.btnOffsetMinus.addEventListener('click', () => adjustCityOffset(-1));
+    el.btnOffsetPlus.addEventListener('click', () => adjustCityOffset(1));
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeSheets();
+    });
+
+    el.themeChips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        prefs.themeMode = chip.dataset.themeMode;
+        savePrefs();
+        updateThemeStripUI();
+        updateLiveUI();
+      });
+    });
+
+    el.formatButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        prefs.timeFormat = btn.dataset.format;
+        savePrefs();
+        updateFormatUI();
+        if (currentData) {
+          const tz = currentData.timezone || prefs.timezone || window.PrayerService.MOROCCO_TZ;
+          const { nowSec } = getNowSecondsInTz(new Date(), tz);
+          const state = getScheduleState(getAdjustedTimings(), nowSec);
+          renderPrayerRows(state);
+          updateLiveUI();
+        }
+      });
+    });
+
+    el.btnInstallApp.addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice.outcome === 'accepted') {
+          showToast('تمت إضافة التطبيق إلى شاشتك الرئيسية');
+          el.btnInstallApp.hidden = true;
+        }
+        deferredInstallPrompt = null;
+      } else {
+        openSheet(el.installSheet);
+      }
+    });
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      el.btnInstallApp.hidden = false;
+      el.installBtnLabel.textContent = 'تثبيت الآن على شاشة أندرويد';
+    });
+
+    window.addEventListener('appinstalled', () => {
+      el.btnInstallApp.hidden = true;
+      showToast('تم تثبيت الودجيت بنجاح!');
+    });
+
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+    if (isStandalone) {
+      el.btnInstallApp.hidden = true;
+    }
+  }
+
+  function registerServiceWorker() {
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {
+          // Silent fallback
+        });
+      });
+    }
+  }
+
+  function init() {
+    updateThemeStripUI();
+    updateFormatUI();
+    updateOffsetUI();
+    renderCitiesGrid();
+    bindEvents();
+    registerServiceWorker();
+    loadTimesForCurrentLocation();
+    setInterval(updateLiveUI, 1000);
+  }
+
+  init();
+})();

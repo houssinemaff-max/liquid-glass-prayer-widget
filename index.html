@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="night">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>مواقيت الصلاة — الزجاج السائل</title>
+  <meta name="description" content="ودجيت مواقيت الصلاة بأسلوب الزجاج السائل الديناميكي لنظام أندرويد، يدعم تحديد الموقع تلقائياً ومدن المغرب وطريقة وزارة الأوقاف." />
+  <meta name="theme-color" content="#0c2238" id="meta-theme-color" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="مواقيت الصلاة" />
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Dynamic Liquid Sky Layer Behind Glass -->
+  <div class="sky-canvas" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <main class="app-shell">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <button type="button" class="glass-pill city-trigger" id="btn-open-cities" aria-label="تغيير المدينة أو تفعيل الموقع">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 21s-6.5-5.6-6.5-10.8A6.5 6.5 0 0 1 12 3.7a6.5 6.5 0 0 1 6.5 6.5C18.5 15.4 12 21 12 21Z"/>
+          <circle cx="12" cy="10.2" r="2.2"/>
+        </svg>
+        <span id="current-city-label">الدار البيضاء</span>
+      </button>
+
+      <div class="top-actions">
+        <button type="button" class="glass-pill icon-btn" id="btn-refresh-gps" title="تحديث الموقع تلقائياً" aria-label="تحديث الموقع تلقائياً">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+            <circle cx="12" cy="12" r="7" stroke-opacity="0.45"/>
+          </svg>
+        </button>
+
+        <button type="button" class="glass-pill icon-btn" id="btn-open-settings" title="الإعدادات" aria-label="فتح الإعدادات">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="8" x2="20" y2="8"/>
+            <circle cx="9" cy="8" r="2.2" fill="currentColor" fill-opacity="0.22"/>
+            <line x1="4" y1="16" x2="20" y2="16"/>
+            <circle cx="15" cy="16" r="2.2" fill="currentColor" fill-opacity="0.22"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Dates Strip -->
+    <div class="dates-strip">
+      <span class="date-hijri" id="hijri-date">جاري التحميل...</span>
+      <span class="date-gregorian" id="gregorian-date"></span>
+    </div>
+
+    <!-- Hero Liquid Glass Card -->
+    <section class="glass hero-card" aria-label="الصلاة القادمة">
+      <div class="hero-top">
+        <div class="hero-title-group">
+          <p class="hero-label">الصلاة القادمة</p>
+          <div class="hero-name-ornament">
+            <svg class="ornament-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 1.5 14.9 9.1 22.5 12 14.9 14.9 12 22.5 9.1 14.9 1.5 12 9.1 9.1Z"/>
+            </svg>
+            <h1 class="hero-prayer-name" id="next-prayer-name">الفَجْر</h1>
+          </div>
+        </div>
+        <div class="hero-time-chip tabular" id="next-prayer-time">--:--</div>
+      </div>
+
+      <div class="countdown-block">
+        <span class="countdown-caption">الوقت المتبقي</span>
+        <div class="countdown-value tabular" id="countdown-timer">--:--:--</div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-track" role="progressbar" aria-label="التقدم نحو الصلاة القادمة" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <div class="progress-labels">
+          <span id="prev-prayer-label">السابقة: --</span>
+          <span id="progress-percent" class="tabular">0%</span>
+        </div>
+      </div>
+
+      <div class="method-line">
+        <span id="method-label">وزارة الأوقاف — المغرب</span>
+        <span class="status-text" id="data-source-label">تحديث تلقائي</span>
+      </div>
+    </section>
+
+    <!-- Daily Prayer Times Panel -->
+    <section class="glass prayers-panel" aria-label="مواقيت الصلاة اليومية" id="prayers-list">
+      <!-- Populated dynamically by app.js -->
+    </section>
+
+    <!-- Quick Dynamic Theme Switcher -->
+    <nav class="glass theme-strip" aria-label="معاينة مظهر الزجاج السائل">
+      <button type="button" class="theme-chip is-active" data-theme-mode="auto">تلقائي</button>
+      <button type="button" class="theme-chip" data-theme-mode="fajr">فجر</button>
+      <button type="button" class="theme-chip" data-theme-mode="day">نهار</button>
+      <button type="button" class="theme-chip" data-theme-mode="maghrib">غروب</button>
+      <button type="button" class="theme-chip" data-theme-mode="night">ليل</button>
+    </nav>
+
+    <!-- Add to Android Home Screen Button -->
+    <button type="button" class="glass-pill install-btn" id="btn-install-app">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="6" y="2.5" width="12" height="19" rx="3"/>
+        <path d="M12 8v6m0 0-2.5-2.5M12 14l2.5-2.5"/>
+        <line x1="10.5" y1="18.2" x2="13.5" y2="18.2"/>
+      </svg>
+      <span id="install-btn-label">إضافة إلى شاشة الهاتف الرئيسية</span>
+    </button>
+  </main>
+
+  <!-- Backdrop -->
+  <div class="sheet-backdrop" id="sheet-backdrop" aria-hidden="true"></div>
+
+  <!-- Settings & City Picker Bottom Sheet -->
+  <aside class="bottom-sheet" id="settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-sheet-title" aria-hidden="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <h2 class="sheet-title" id="settings-sheet-title">المدينة والإعدادات</h2>
+      <button type="button" class="sheet-close" id="btn-close-settings" aria-label="إغلاق">✕</button>
+    </div>
+
+    <button type="button" class="glass-pill gps-action" id="btn-use-gps">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+      </svg>
+      <span>تحديد موقعي تلقائياً (GPS)</span>
+    </button>
+
+    <p class="section-label">مدن المغرب</p>
+    <div class="cities-grid" id="cities-grid">
+      <!-- Populated dynamically by app.js -->
+    </div>
+
+    <p class="section-label">تفضيلات العرض</p>
+    <div class="setting-row">
+      <span>تنسيق الوقت</span>
+      <div class="segmented" role="group" aria-label="تنسيق الوقت">
+        <button type="button" data-format="24" class="is-active">24 ساعة</button>
+        <button type="button" data-format="12">12 ساعة</button>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-copy">
+        <span>تصحيح التوقيت للمدينة</span>
+        <small id="offset-hint">ضبط مطابق لوزارة الأوقاف (0 د)</small>
+      </div>
+      <div class="offset-stepper" role="group" aria-label="تصحيح الدقائق">
+        <button type="button" id="btn-offset-minus" aria-label="إنقاص دقيقة">−</button>
+        <span id="offset-value" class="tabular">0</span>
+        <button type="button" id="btn-offset-plus" aria-label="زيادة دقيقة">+</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Android Install Guide Bottom Sheet -->
+  <aside class="bottom-sheet" id="install-sheet" role="dialog" aria-modal="true" aria-labelledby="install-sheet-title" aria-hidden="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <h2 class="sheet-title" id="install-sheet-title">إضافة الودجيت لشاشة أندرويد</h2>
+      <button type="button" class="sheet-close" id="btn-close-install" aria-label="إغلاق">✕</button>
+    </div>
+
+    <div class="guide-steps">
+      <div class="guide-step">
+        <div class="step-num">1</div>
+        <p>افتح رابط هذا التطبيق في متصفح <strong>Google Chrome</strong> على هاتفك الأندرويد.</p>
+      </div>
+      <div class="guide-step">
+        <div class="step-num">2</div>
+        <p>اضغط على قائمة المتصفح <strong>(⋮)</strong> في أعلى الشاشة.</p>
+      </div>
+      <div class="guide-step">
+        <div class="step-num">3</div>
+        <p>اختر <strong>«الإضافة إلى الشاشة الرئيسية»</strong> أو <strong>«تثبيت التطبيق»</strong> ثم أكّد الإضافة.</p>
+      </div>
+      <div class="guide-step">
+        <div class="step-num">4</div>
+        <p>سيظهر لك التطبيق بأيقونة الزجاج السائل على شاشتك الرئيسية ويعمل حتى بدون إنترنت.</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./prayer-service.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
