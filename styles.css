@@ -1059,3 +1059,258 @@ button, input, select {
     padding-bottom: 28px;
   }
 }
+
+/* ==========================================================================
+   Hero Compact 6-Prayer Strip (Replaces Orange Box Footer)
+   Active prayer is crisp and highlighted; others are softly dimmed.
+   ========================================================================== */
+
+.hero-prayers-strip {
+  position: relative;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+.mini-prayer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 7px 2px;
+  border-radius: 13px;
+  border: 1px solid transparent;
+  opacity: 0.42;
+  filter: saturate(0.7);
+  transition:
+    opacity 320ms var(--ease-liquid),
+    background 320ms var(--ease-liquid),
+    border-color 320ms var(--ease-liquid),
+    transform 260ms var(--ease-liquid),
+    filter 320ms var(--ease-liquid);
+}
+
+.mini-prayer-name {
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.mini-prayer-time {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.mini-prayer.is-active {
+  opacity: 1;
+  filter: none;
+  background: var(--next-row-bg);
+  border-color: var(--next-row-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 6px 16px -8px rgba(0, 0, 0, 0.32);
+  transform: translateY(-1px);
+}
+
+.mini-prayer.is-active .mini-prayer-name {
+  color: var(--text-primary);
+}
+
+.mini-prayer.is-active .mini-prayer-time {
+  font-weight: 700;
+}
+
+.meta-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 8px;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   Adhan Toggle, Muezzin Selector & Live Alert Overlay
+   ========================================================================== */
+
+.toggle-switch {
+  position: relative;
+  width: 48px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--glass-border);
+  background: rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 240ms var(--ease-liquid), border-color 240ms var(--ease-liquid);
+}
+
+.toggle-switch.is-on {
+  background: var(--badge-bg);
+  border-color: var(--glass-border-strong);
+}
+
+.toggle-thumb {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.26);
+  transition: transform 240ms var(--ease-liquid);
+}
+
+.toggle-switch.is-on .toggle-thumb {
+  transform: translateX(-20px);
+}
+
+.adhan-picker-card {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.adhan-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.adhan-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.glass-select {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  color: var(--text-primary);
+  font-size: 0.86rem;
+  font-weight: 500;
+  outline: none;
+  cursor: pointer;
+}
+
+.glass-select option {
+  color: #0e1e2f;
+  background: #f4f8fc;
+}
+
+.preview-btn {
+  height: 40px;
+  padding: 0 16px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  flex-shrink: 0;
+  color: var(--text-primary);
+}
+
+.preview-btn.is-playing {
+  background: var(--next-row-bg);
+  border-color: var(--next-row-border);
+}
+
+/* Fullscreen Liquid Glass Adhan Alert Overlay */
+.adhan-alert {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(4, 12, 22, 0.56);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 320ms var(--ease-liquid);
+}
+
+.adhan-alert.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.adhan-alert-card {
+  width: 100%;
+  max-width: 340px;
+  border-radius: 30px;
+  padding: 32px 24px 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.adhan-pulse-ring {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  border: 1px solid var(--glass-border-strong);
+  color: var(--accent);
+  margin-bottom: 6px;
+  box-shadow: 0 0 0 0 var(--accent-glow);
+  animation: adhanPulse 2s ease-out infinite;
+}
+
+@keyframes adhanPulse {
+  0% { box-shadow: 0 0 0 0 var(--accent-glow); }
+  70% { box-shadow: 0 0 0 20px rgba(255, 255, 255, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+}
+
+.adhan-alert-sub {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.adhan-alert-prayer {
+  font-family: var(--font-display);
+  font-size: 2.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.adhan-alert-muezzin {
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+.adhan-stop-btn {
+  width: 100%;
+  height: 46px;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}

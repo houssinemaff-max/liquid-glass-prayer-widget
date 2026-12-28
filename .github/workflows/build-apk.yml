@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -26,8 +26,10 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Verify preinstalled Android SDK
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          ls -la "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
 
       - name: Install Capacitor dependencies
         run: npm install --no-audit --no-fund
@@ -49,11 +51,11 @@ jobs:
             cp icons/icon-192.png "android/app/src/main/res/$density/ic_launcher_foreground.png"
           done
 
-      - name: Enable internet and geolocation permissions
+      - name: Enable internet, location and notification permissions
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if ! grep -q "ACCESS_COARSE_LOCATION" "$MANIFEST"; then
-            sed -i '/<uses-permission android:name="android.permission.INTERNET" \/>/a\    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" \/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" \/>' "$MANIFEST"
+            sed -i '/<uses-permission android:name="android.permission.INTERNET" \/>/a\    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" \/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" \/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" \/>' "$MANIFEST"
           fi
 
       - name: Build Debug APK
@@ -62,9 +64,31 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
+      - name: Prepare named APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk liquid-glass-prayer-widget.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: liquid-glass-prayer-widget-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: liquid-glass-prayer-widget.apk
           retention-days: 30
+
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.1.0
+          name: "مواقيت الصلاة — الزجاج السائل v1.1.0"
+          body: |
+            ### تحميل تطبيق أندرويد (APK)
+            حمّل ملف **`liquid-glass-prayer-widget.apk`** من قسم **Assets** بالأسفل وثبّته مباشرة على هاتفك الأندرويد.
+
+            #### الجديد في هذا الإصدار:
+            - شريط مدمج لجميع الصلوات داخل البطاقة الرئيسية مع تمييز الصلاة الحالية وإخفات البقية.
+            - تنبيه الأذان التلقائي مع 8 أصوات مؤذنين (عمر القزابري، كمال المرعوش، ياسر الدوسري، ناصر القطامي، المنشاوي، العفاسي، عبد الباسط، والحرم النبوي).
+            - إصلاح بناء APK ونشره مباشرة في صفحة Releases.
+          files: liquid-glass-prayer-widget.apk
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

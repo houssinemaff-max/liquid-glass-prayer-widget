@@ -96,11 +96,15 @@
         </div>
       </div>
 
-      <div class="method-line">
-        <span id="method-label">وزارة الأوقاف — المغرب</span>
-        <span class="status-text" id="data-source-label">تحديث تلقائي</span>
+      <div class="hero-prayers-strip" id="hero-prayers-strip" aria-label="ملخص الصلوات">
+        <!-- Populated dynamically by app.js -->
       </div>
     </section>
+
+    <div class="meta-caption">
+      <span id="method-label">وزارة الأوقاف والشؤون الإسلامية</span>
+      <span class="status-text" id="data-source-label">تحديث تلقائي</span>
+    </div>
 
     <!-- Daily Prayer Times Panel -->
     <section class="glass prayers-panel" aria-label="مواقيت الصلاة اليومية" id="prayers-list">
@@ -171,6 +175,29 @@
         <button type="button" id="btn-offset-plus" aria-label="زيادة دقيقة">+</button>
       </div>
     </div>
+
+    <p class="section-label">تنبيه الأذان والمؤذن</p>
+    <div class="setting-row">
+      <div class="setting-copy">
+        <span>تفعيل صوت الأذان تلقائياً</span>
+        <small>عند دخول وقت الصلاة والتطبيق مفتوح</small>
+      </div>
+      <button type="button" class="toggle-switch" id="btn-toggle-adhan" role="switch" aria-checked="true" aria-label="تفعيل صوت الأذان">
+        <span class="toggle-thumb"></span>
+      </button>
+    </div>
+
+    <div class="adhan-picker-card">
+      <label class="adhan-label" for="select-muezzin">اختر المؤذن</label>
+      <div class="adhan-controls-row">
+        <select id="select-muezzin" class="glass-select" aria-label="اختيار صوت المؤذن">
+          <!-- Populated dynamically by app.js -->
+        </select>
+        <button type="button" class="glass-pill preview-btn" id="btn-preview-adhan" aria-label="تجربة صوت الأذان">
+          <span id="preview-btn-text">استماع</span>
+        </button>
+      </div>
+    </div>
   </aside>
 
   <!-- Android Install Guide Bottom Sheet -->
@@ -201,10 +228,26 @@
     </div>
   </aside>
 
+  <!-- Live Adhan Alert Modal -->
+  <div class="adhan-alert" id="adhan-alert" role="alertdialog" aria-modal="true" aria-hidden="true">
+    <div class="glass adhan-alert-card">
+      <div class="adhan-pulse-ring" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="currentColor" width="28" height="28">
+          <path d="M20.2 14.7A8 8 0 0 1 9.3 3.8a8.5 8.5 0 1 0 10.9 10.9Z"/>
+        </svg>
+      </div>
+      <p class="adhan-alert-sub">حان الآن وقت صلاة</p>
+      <h2 class="adhan-alert-prayer" id="adhan-alert-prayer">الفَجْر</h2>
+      <p class="adhan-alert-muezzin" id="adhan-alert-muezzin">بصوت: عمر القزابري</p>
+      <button type="button" class="glass-pill adhan-stop-btn" id="btn-stop-adhan">إيقاف الأذان</button>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="./prayer-service.js"></script>
+  <script src="./adhan-service.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

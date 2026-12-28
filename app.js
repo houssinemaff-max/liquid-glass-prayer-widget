@@ -1,12 +1,16 @@
 /**
  * Liquid Glass Prayer Times Widget — Main Application Logic
- * Uses official Morocco (Africa/Casablanca) wall-clock time for accurate countdown,
- * per-city Habous minute offset tuning, and GPS + IP geolocation fallback.
+ * Features:
+ * - Official Morocco (Africa/Casablanca) wall-clock time & Habous method=21
+ * - Compact 6-prayer mini strip inside the Hero Card (active highlighted, others dimmed)
+ * - Adhan alert with 8 verified muezzin recordings, preview/stop, and notification
+ * - Per-city Habous minute offset tuning & GPS + IP auto-location fallback
  */
 (function () {
   'use strict';
 
   const STORAGE_KEY = 'liquid_prayer_prefs_v2';
+  const ADHAN_PRAYERS = new Set(['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']);
 
   const THEME_COLORS = {
     fajr: '#1f4b6e',
@@ -38,6 +42,7 @@
     progressFill: document.getElementById('progress-fill'),
     prevPrayerLabel: document.getElementById('prev-prayer-label'),
     progressPercent: document.getElementById('progress-percent'),
+    heroPrayersStrip: document.getElementById('hero-prayers-strip'),
     methodLabel: document.getElementById('method-label'),
     dataSourceLabel: document.getElementById('data-source-label'),
     prayersList: document.getElementById('prayers-list'),
@@ -51,6 +56,14 @@
     btnOffsetPlus: document.getElementById('btn-offset-plus'),
     offsetValue: document.getElementById('offset-value'),
     offsetHint: document.getElementById('offset-hint'),
+    btnToggleAdhan: document.getElementById('btn-toggle-adhan'),
+    selectMuezzin: document.getElementById('select-muezzin'),
+    btnPreviewAdhan: document.getElementById('btn-preview-adhan'),
+    previewBtnText: document.getElementById('preview-btn-text'),
+    adhanAlert: document.getElementById('adhan-alert'),
+    adhanAlertPrayer: document.getElementById('adhan-alert-prayer'),
+    adhanAlertMuezzin: document.getElementById('adhan-alert-muezzin'),
+    btnStopAdhan: document.getElementById('btn-stop-adhan'),
     btnInstallApp: document.getElementById('btn-install-app'),
     installBtnLabel: document.getElementById('install-btn-label'),
     btnCloseInstall: document.getElementById('btn-close-install'),
@@ -68,6 +81,7 @@
   let deferredInstallPrompt = null;
   let toastTimeout = null;
   let lastLoadedDayKey = '';
+  let lastTriggeredAdhanKey = '';
   let isLocating = false;
 
   function loadPrefs() {
@@ -80,7 +94,9 @@
       isAutoLoc: false,
       timeFormat: '24',
       themeMode: 'auto',
-      cityOffsets: {}
+      cityOffsets: {},
+      adhanEnabled: true,
+      muezzinId: 'kazabri'
     };
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -131,6 +147,28 @@
     }
   }
 
+  function updateAdhanUI() {
+    const on = Boolean(prefs.adhanEnabled);
+    el.btnToggleAdhan.classList.toggle('is-on', on);
+    el.btnToggleAdhan.setAttribute('aria-checked', String(on));
+    if (el.selectMuezzin.value !== prefs.muezzinId) {
+      el.selectMuezzin.value = prefs.muezzinId;
+    }
+  }
+
+  function populateMuezzins() {
+    if (!window.AdhanService) return;
+    el.selectMuezzin.innerHTML = window.AdhanService.MUEZZINS
+      .map((m) => `<option value="${m.id}">${m.name}</option>`)
+      .join('');
+    el.selectMuezzin.value = prefs.muezzinId;
+
+    window.AdhanService.onStateChange((playing) => {
+      el.btnPreviewAdhan.classList.toggle('is-playing', playing);
+      el.previewBtnText.textContent = playing ? 'إيقاف' : 'استماع';
+    });
+  }
+
   function showToast(message) {
     el.toast.textContent = message;
     el.toast.classList.add('is-visible');
@@ -148,7 +186,6 @@
     el.btnUseGps.disabled = active;
   }
 
-  // Convert HH:MM in city's timezone to minutes since midnight
   function toMinutes(hhmm) {
     const [h, m] = hhmm.split(':').map(Number);
     return h * 60 + m;
@@ -163,6 +200,15 @@
       return `${h12}:${mm} ${period}`;
     }
     return `${String(h).padStart(2, '0')}:${mm}`;
+  }
+
+  function formatShortTime(hhmm) {
+    if (prefs.timeFormat === '12') {
+      const [h, m] = hhmm.split(':').map(Number);
+      const h12 = h % 12 === 0 ? 12 : h % 12;
+      return `${h12}:${String(m).padStart(2, '0')}`;
+    }
+    return hhmm;
   }
 
   function formatCountdownSeconds(totalSec) {
@@ -242,14 +288,12 @@
     let nextSec;
 
     if (nextIdx === -1) {
-      // After Isha -> next is tomorrow's Fajr
       nextIdx = 0;
       prevItem = items[items.length - 1];
       nextItem = items[0];
       prevSec = prevItem.secOfDay;
       nextSec = nextItem.secOfDay + 86400;
     } else if (nextIdx === 0) {
-      // Before Fajr -> previous is yesterday's Isha
       prevItem = items[items.length - 1];
       nextItem = items[0];
       prevSec = prevItem.secOfDay - 86400;
@@ -267,6 +311,21 @@
     const remainingSec = Math.max(0, nextSec - nowSec);
 
     return { items, nextIdx, prevItem, nextItem, progress, remainingSec, nowSec };
+  }
+
+  function renderHeroPrayersStrip(state) {
+    if (!el.heroPrayersStrip) return;
+    el.heroPrayersStrip.innerHTML = state.items
+      .map((item, idx) => {
+        const isActive = idx === state.nextIdx;
+        return `
+          <div class="mini-prayer ${isActive ? 'is-active' : ''}" data-mini-prayer="${item.key}">
+            <span class="mini-prayer-name">${item.label}</span>
+            <span class="mini-prayer-time tabular">${formatShortTime(item.hhmm)}</span>
+          </div>
+        `;
+      })
+      .join('');
   }
 
   function renderPrayerRows(state) {
@@ -290,6 +349,58 @@
         `;
       })
       .join('');
+    renderHeroPrayersStrip(state);
+  }
+
+  /* --------------------------------------------------------------------------
+   * Automatic Adhan Alert Trigger
+   * -------------------------------------------------------------------------- */
+  function triggerAdhanAlert(item) {
+    const muezzin = window.AdhanService.getMuezzinById(prefs.muezzinId);
+    el.adhanAlertPrayer.textContent = item.label;
+    el.adhanAlertMuezzin.textContent = `بصوت: ${muezzin.name}`;
+    el.adhanAlert.classList.add('is-open');
+    el.adhanAlert.setAttribute('aria-hidden', 'false');
+
+    // Play selected muezzin MP3 (may require prior user gesture on mobile browsers)
+    window.AdhanService.play(prefs.muezzinId).catch(() => {
+      showToast('اضغط «استماع» داخل الإعدادات لتفعيل الصوت على هذا المتصفح');
+    });
+
+    // Optional browser notification
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try {
+        new Notification(`حان الآن وقت صلاة ${item.label}`, {
+          body: `${prefs.cityName} — بصوت ${muezzin.name}`,
+          icon: './icons/icon-192.png'
+        });
+      } catch {
+        // Ignore notification errors
+      }
+    }
+  }
+
+  function closeAdhanAlert() {
+    el.adhanAlert.classList.remove('is-open');
+    el.adhanAlert.setAttribute('aria-hidden', 'true');
+    if (window.AdhanService) window.AdhanService.stop();
+  }
+
+  function checkAdhanTrigger(state, parts) {
+    if (!prefs.adhanEnabled || !window.AdhanService) return;
+    const nowMin = Math.floor(state.nowSec / 60);
+    for (const item of state.items) {
+      if (!ADHAN_PRAYERS.has(item.key)) continue;
+      const itemMin = Math.floor(item.secOfDay / 60);
+      if (nowMin === itemMin && state.nowSec - item.secOfDay >= 0 && state.nowSec - item.secOfDay < 5) {
+        const triggerKey = `${parts.dateKey}_${item.key}`;
+        if (lastTriggeredAdhanKey !== triggerKey) {
+          lastTriggeredAdhanKey = triggerKey;
+          triggerAdhanAlert(item);
+        }
+        break;
+      }
+    }
   }
 
   function updateLiveUI() {
@@ -298,7 +409,6 @@
     const now = new Date();
     const { parts, nowSec } = getNowSecondsInTz(now, tz);
 
-    // Reload if day rolled over in target timezone
     if (lastLoadedDayKey && parts.dateKey !== lastLoadedDayKey) {
       loadTimesForCurrentLocation();
       return;
@@ -324,6 +434,8 @@
     if (!currentNextRow || currentNextRow.dataset.prayer !== state.nextItem.key) {
       renderPrayerRows(state);
     }
+
+    checkAdhanTrigger(state, parts);
   }
 
   function renderCitiesGrid() {
@@ -439,7 +551,6 @@
     setLocatingState(true);
     el.dataSourceLabel.textContent = 'جاري تحديد الموقع...';
 
-    // 1) Try real browser GPS first
     try {
       const pos = await getBrowserGPS();
       setLocatingState(false);
@@ -452,10 +563,9 @@
       );
       return;
     } catch {
-      // Fall through cleanly to IP geolocation backup
+      // Fallback to IP geolocation
     }
 
-    // 2) Automatic fallback to IP geolocation (works even without GPS / HTTPS)
     try {
       const ipLoc = await window.PrayerService.detectLocationByIP();
       setLocatingState(false);
@@ -488,9 +598,6 @@
     }
   }
 
-  /* --------------------------------------------------------------------------
-   * Sheets Management
-   * -------------------------------------------------------------------------- */
   function openSheet(sheetEl) {
     closeSheets();
     el.sheetBackdrop.classList.add('is-open');
@@ -508,9 +615,6 @@
     });
   }
 
-  /* --------------------------------------------------------------------------
-   * Event Listeners & PWA Install
-   * -------------------------------------------------------------------------- */
   function bindEvents() {
     el.btnOpenCities.addEventListener('click', () => openSheet(el.settingsSheet));
     el.btnOpenSettings.addEventListener('click', () => openSheet(el.settingsSheet));
@@ -524,8 +628,44 @@
     el.btnOffsetMinus.addEventListener('click', () => adjustCityOffset(-1));
     el.btnOffsetPlus.addEventListener('click', () => adjustCityOffset(1));
 
+    el.btnToggleAdhan.addEventListener('click', () => {
+      prefs.adhanEnabled = !prefs.adhanEnabled;
+      savePrefs();
+      updateAdhanUI();
+      if (prefs.adhanEnabled && 'Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().catch(() => {});
+      }
+      showToast(prefs.adhanEnabled ? 'تم تفعيل تنبيه الأذان' : 'تم إيقاف تنبيه الأذان');
+    });
+
+    el.selectMuezzin.addEventListener('change', () => {
+      prefs.muezzinId = el.selectMuezzin.value;
+      savePrefs();
+      if (window.AdhanService && window.AdhanService.isPlaying()) {
+        window.AdhanService.play(prefs.muezzinId).catch(() => {});
+      }
+      const m = window.AdhanService.getMuezzinById(prefs.muezzinId);
+      showToast(`تم اختيار المؤذن: ${m.name}`);
+    });
+
+    el.btnPreviewAdhan.addEventListener('click', () => {
+      if (!window.AdhanService) return;
+      if (window.AdhanService.isPlaying()) {
+        window.AdhanService.stop();
+      } else {
+        window.AdhanService.play(prefs.muezzinId).catch(() => {
+          showToast('تعذّر تشغيل الصوت — تأكد من اتصال الإنترنت');
+        });
+      }
+    });
+
+    el.btnStopAdhan.addEventListener('click', closeAdhanAlert);
+
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeSheets();
+      if (e.key === 'Escape') {
+        closeSheets();
+        closeAdhanAlert();
+      }
     });
 
     el.themeChips.forEach((chip) => {
@@ -589,14 +729,14 @@
   function registerServiceWorker() {
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {
-          // Silent fallback
-        });
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
       });
     }
   }
 
   function init() {
+    populateMuezzins();
+    updateAdhanUI();
     updateThemeStripUI();
     updateFormatUI();
     updateOffsetUI();
