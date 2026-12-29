@@ -219,6 +219,51 @@
         </button>
       </div>
     </div>
+
+    <p class="section-label">تخصيص ودجيت الشاشة الرئيسية (Glassify)</p>
+    <div class="studio-card" id="widget-studio">
+      <div class="studio-preview" id="studio-preview">
+        <span class="studio-preview-city" id="studio-preview-city">الدار البيضاء</span>
+        <span class="studio-preview-name" id="studio-preview-name">الفَجْر</span>
+        <span class="studio-preview-time tabular" id="studio-preview-time">05:57</span>
+      </div>
+
+      <div class="studio-row">
+        <span class="studio-label">لون الزجاج</span>
+        <div class="tint-swatches" id="tint-swatches" role="group" aria-label="لون الزجاج">
+          <button type="button" class="tint-swatch" data-tint="clear" style="background: linear-gradient(135deg,#ffffff,#cbe2ff);" title="شفاف صافي" aria-label="شفاف"></button>
+          <button type="button" class="tint-swatch is-active" data-tint="navy" style="background: linear-gradient(135deg,#1d456b,#0a192a);" title="أزرق ليلي" aria-label="ليلي"></button>
+          <button type="button" class="tint-swatch" data-tint="sky" style="background: linear-gradient(135deg,#78c2f2,#2c7bb8);" title="سماوي ثلجي" aria-label="سماوي"></button>
+          <button type="button" class="tint-swatch" data-tint="amber" style="background: linear-gradient(135deg,#c97240,#461f16);" title="كهرماني غروب" aria-label="كهرماني"></button>
+          <button type="button" class="tint-swatch" data-tint="emerald" style="background: linear-gradient(135deg,#2c8a78,#0b2e28);" title="زمردي هادئ" aria-label="زمردي"></button>
+          <button type="button" class="tint-swatch" data-tint="obsidian" style="background: linear-gradient(135deg,#252b36,#05070a);" title="أسود زجاجي" aria-label="أسود"></button>
+        </div>
+      </div>
+
+      <label class="studio-slider-row">
+        <span>الشفافية <strong id="val-opacity" class="tabular">42%</strong></span>
+        <input type="range" id="range-opacity" min="15" max="90" value="42" />
+      </label>
+
+      <label class="studio-slider-row">
+        <span>حدة اللمعان والانكسار <strong id="val-rim" class="tabular">78%</strong></span>
+        <input type="range" id="range-rim" min="20" max="100" value="78" />
+      </label>
+
+      <label class="studio-slider-row">
+        <span>استدارة الزوايا <strong id="val-corner" class="tabular">28px</strong></span>
+        <input type="range" id="range-corner" min="10" max="42" value="28" />
+      </label>
+
+      <div class="studio-row">
+        <span class="studio-label">لون النص</span>
+        <div class="segmented" role="group" aria-label="لون النص">
+          <button type="button" data-text-mode="white" class="is-active">أبيض</button>
+          <button type="button" data-text-mode="gold">ذهبي</button>
+          <button type="button" data-text-mode="dark">داكن</button>
+        </div>
+      </div>
+    </div>
   </aside>
 
   <!-- Android Install Guide Bottom Sheet -->

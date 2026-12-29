@@ -1686,3 +1686,114 @@ button, input, select {
   font-size: 0.88rem;
   color: var(--text-muted);
 }
+
+/* ==========================================================================
+   v3.0 — Glassify Live Widget Customization Studio
+   ========================================================================== */
+
+.studio-card {
+  margin-top: 6px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.studio-preview {
+  position: relative;
+  padding: 14px 16px;
+  border-radius: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  background: linear-gradient(135deg, rgba(14, 34, 56, 0.55), rgba(14, 34, 56, 0.35));
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.72),
+    inset 1.5px 0 2px rgba(152, 218, 255, 0.45),
+    inset -1.5px 0 2px rgba(255, 214, 166, 0.38),
+    0 12px 24px -10px rgba(0, 0, 0, 0.35);
+  transition: all 180ms var(--ease-liquid);
+}
+
+.studio-preview-city {
+  font-size: 0.78rem;
+  font-weight: 600;
+  opacity: 0.82;
+}
+
+.studio-preview-name {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.studio-preview-time {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.studio-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.studio-label {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tint-swatches {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.tint-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  transition: transform 180ms var(--ease-liquid), border-color 180ms var(--ease-liquid), box-shadow 180ms var(--ease-liquid);
+}
+
+.tint-swatch.is-active {
+  transform: scale(1.16);
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(152, 218, 255, 0.65);
+}
+
+.studio-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.studio-slider-row span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.studio-slider-row strong {
+  color: var(--text-primary);
+  font-size: 0.8rem;
+}
+
+.studio-slider-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+  height: 6px;
+  cursor: pointer;
+}

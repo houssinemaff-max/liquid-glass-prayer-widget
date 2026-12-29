@@ -1,51 +1,58 @@
 /**
- * Adhan Audio Service — Verified HTTPS MP3 recordings via jsDelivr / Kiwifu/adhan-mp3
+ * Adhan Audio Service — Featuring Sheikh Muhammad Marwan Qassas (bundled offline MP3!)
+ * plus the most famous, moving (khushoo) Adhan recordings verified from Internet Archive & jsDelivr.
  */
 (function (global) {
   'use strict';
 
+  const ARCHIVE_151 = 'https://archive.org/download/Islamic_Tape-34_uP_bY_mUSLEm/';
   const CDN_BASE = 'https://cdn.jsdelivr.net/gh/Kiwifu/adhan-mp3@main/';
 
   const MUEZZINS = [
     {
-      id: 'kazabri',
-      name: 'عمر القزابري (المغرب)',
-      file: 'Omar_Al_Kazabri_(عمر_القزابري).mp3'
-    },
-    {
-      id: 'marush',
-      name: 'كمال محمد المرعوش (المغرب)',
-      file: 'Kamal_Muhammad_Al_Marush_2_-_Morocco_(كمال_محمد_المرعوش_-_المغرب).mp3'
+      id: 'marwan',
+      name: 'محمد مروان قصاص — المسجد النبوي (مدمج)',
+      url: './audio/muhammad-marwan-qassas.mp3'
     },
     {
       id: 'dosari',
-      name: 'ياسر الدوسري',
-      file: 'Yasser_Al-Dosari_-_Saudi_Arabia_(ياسر_الدوسري_-_المملكة_العربية_السعودية).mp3'
+      name: 'ياسر الدوسري (الأذان الشهير الخاشع)',
+      url: ARCHIVE_151 + '082_uP_bY_mUSLEm.Ettounssi.mp3'
     },
     {
       id: 'qatami',
-      name: 'ناصر القطامي',
-      file: 'Nasser_Al_Qatami_-_HQ_(ناصر_القطامي).mp3'
+      name: 'ناصر القطامي (الأذان الخاشع)',
+      url: ARCHIVE_151 + '074_uP_bY_mUSLEm.Ettounssi.mp3'
+    },
+    {
+      id: 'afasy_fajr',
+      name: 'مشاري راشد العفاسي — أذان الفجر الخاشع',
+      url: ARCHIVE_151 + '051_uP_bY_mUSLEm.Ettounssi.mp3'
     },
     {
       id: 'minshawi',
-      name: 'محمد صديق المنشاوي',
-      file: 'Mohamed_Siddiq_El-Minshawi_-_Egypt_1_(محمد_صديق_المنشاوي_-_مصر).mp3'
-    },
-    {
-      id: 'afasy',
-      name: 'مشاري راشد العفاسي',
-      file: 'Mishary_Al_Afasy_-_HQ_(مشاري_العفاسي).mp3'
+      name: 'محمد صديق المنشاوي (الأذان الكلاسيكي الخاشع)',
+      url: ARCHIVE_151 + '140_uP_bY_mUSLEm.Ettounssi.mp3'
     },
     {
       id: 'abdulbasit',
-      name: 'عبد الباسط عبد الصمد',
-      file: 'Abdulbasit_Abdusamad_1_-_Egypt_(عبد_الباسط_عبد_الصمد_-_مصر).mp3'
+      name: 'عبد الباسط عبد الصمد — أذان القاهرة الشهير',
+      url: ARCHIVE_151 + '025_uP_bY_mUSLEm.Ettounssi.mp3'
+    },
+    {
+      id: 'kazabri',
+      name: 'عمر القزابري (المغرب)',
+      url: CDN_BASE + encodeURIComponent('Omar_Al_Kazabri_(عمر_القزابري).mp3')
+    },
+    {
+      id: 'makkah',
+      name: 'أذان الحرم المكي الشريف',
+      url: ARCHIVE_151 + '101_uP_bY_mUSLEm.Ettounssi.mp3'
     },
     {
       id: 'madinah',
-      name: 'أذان الحرم النبوي (المدينة)',
-      file: 'Adhan_Al_Haram_Al_Madani_-_Al_Madinah_1_(أذان_الحرم_المدني_-_المدينة_المنورة).mp3'
+      name: 'أذان الحرم النبوي — المدينة المنورة',
+      url: ARCHIVE_151 + '113_uP_bY_mUSLEm.Ettounssi.mp3'
     }
   ];
 
@@ -58,8 +65,7 @@
   }
 
   function getMuezzinUrl(id) {
-    const m = getMuezzinById(id);
-    return CDN_BASE + encodeURIComponent(m.file);
+    return getMuezzinById(id).url;
   }
 
   function notify() {
@@ -89,7 +95,7 @@
   async function play(muezzinId) {
     const a = ensureAudio();
     const url = getMuezzinUrl(muezzinId);
-    if (a.src !== url) {
+    if (a.src !== new URL(url, window.location.href).href) {
       a.src = url;
     }
     a.currentTime = 0;

@@ -29,6 +29,7 @@ jobs:
           mkdir -p _site
           cp index.html styles.css liquid-glass-engine.js prayer-service.js adhan-service.js app.js manifest.json sw.js _site/
           cp -r icons _site/icons
+          cp -r audio _site/audio
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

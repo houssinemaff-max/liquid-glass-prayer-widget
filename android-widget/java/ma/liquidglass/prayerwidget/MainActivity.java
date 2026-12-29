@@ -22,7 +22,7 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         attachWidgetBridge();
-        PrayerWidgetProvider.updateAllWidgets(this);
+        BasePrayerWidgetProvider.updateAllWidgets(this);
     }
 
     private void attachWidgetBridge() {
@@ -47,7 +47,7 @@ public class MainActivity extends BridgeActivity {
             try {
                 JSONObject obj = new JSONObject(jsonPayload);
                 SharedPreferences.Editor editor = context
-                        .getSharedPreferences(PrayerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+                        .getSharedPreferences(BasePrayerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
                         .edit();
 
                 if (obj.has("cityName")) editor.putString("cityName", obj.getString("cityName"));
@@ -55,6 +55,13 @@ public class MainActivity extends BridgeActivity {
                 if (obj.has("lat")) editor.putString("lat", String.valueOf(obj.get("lat")));
                 if (obj.has("lng")) editor.putString("lng", String.valueOf(obj.get("lng")));
                 if (obj.has("offsetMin")) editor.putInt("offsetMin", obj.getInt("offsetMin"));
+
+                // Glassify-style live widget customization settings
+                if (obj.has("glassTint")) editor.putString("glassTint", obj.getString("glassTint"));
+                if (obj.has("glassOpacity")) editor.putInt("glassOpacity", obj.getInt("glassOpacity"));
+                if (obj.has("glassRim")) editor.putInt("glassRim", obj.getInt("glassRim"));
+                if (obj.has("glassCorner")) editor.putInt("glassCorner", obj.getInt("glassCorner"));
+                if (obj.has("glassTextMode")) editor.putString("glassTextMode", obj.getString("glassTextMode"));
 
                 JSONObject timings = obj.optJSONObject("timings");
                 if (timings != null) {
@@ -67,7 +74,7 @@ public class MainActivity extends BridgeActivity {
                 }
 
                 editor.apply();
-                PrayerWidgetProvider.updateAllWidgets(context);
+                BasePrayerWidgetProvider.updateAllWidgets(context);
             } catch (Exception ignored) {
             }
         }

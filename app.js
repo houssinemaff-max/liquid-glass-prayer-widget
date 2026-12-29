@@ -102,7 +102,12 @@
       widgetStyle: 'classic',
       cityOffsets: {},
       adhanEnabled: true,
-      muezzinId: 'kazabri'
+      muezzinId: 'marwan',
+      glassTint: 'navy',
+      glassOpacity: 42,
+      glassRim: 78,
+      glassCorner: 28,
+      glassTextMode: 'white'
     };
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -602,6 +607,11 @@
         lat: prefs.lat,
         lng: prefs.lng,
         offsetMin: getActiveOffset(),
+        glassTint: prefs.glassTint,
+        glassOpacity: Number(prefs.glassOpacity),
+        glassRim: Number(prefs.glassRim),
+        glassCorner: Number(prefs.glassCorner),
+        glassTextMode: prefs.glassTextMode,
         timings: currentData.timings
       }));
     } catch {
@@ -890,6 +900,103 @@
     }
   }
 
+  function initWidgetStudio() {
+    const preview = document.getElementById('studio-preview');
+    const pCity = document.getElementById('studio-preview-city');
+    const pName = document.getElementById('studio-preview-name');
+    const pTime = document.getElementById('studio-preview-time');
+    const swatches = Array.from(document.querySelectorAll('.tint-swatch'));
+    const textBtns = Array.from(document.querySelectorAll('[data-text-mode]'));
+    const rOpacity = document.getElementById('range-opacity');
+    const rRim = document.getElementById('range-rim');
+    const rCorner = document.getElementById('range-corner');
+    const vOpacity = document.getElementById('val-opacity');
+    const vRim = document.getElementById('val-rim');
+    const vCorner = document.getElementById('val-corner');
+
+    if (!preview || !rOpacity || !rRim || !rCorner) return;
+
+    const TINT_RGB = {
+      clear: '232,242,255',
+      navy: '14,34,56',
+      sky: '76,162,224',
+      amber: '92,44,29',
+      emerald: '14,58,52',
+      obsidian: '9,12,18'
+    };
+
+    function applyPreview() {
+      const rgb = TINT_RGB[prefs.glassTint] || TINT_RGB.navy;
+      const op = Math.max(0.12, Math.min(0.92, Number(prefs.glassOpacity) / 100));
+      const rim = Math.max(0.15, Math.min(1, Number(prefs.glassRim) / 100));
+      const corner = Number(prefs.glassCorner);
+
+      preview.style.background = `linear-gradient(135deg, rgba(${rgb},${Math.min(0.96, op + 0.1)}), rgba(${rgb},${Math.max(0.08, op - 0.1)}))`;
+      preview.style.borderRadius = `${corner}px`;
+      preview.style.borderColor = `rgba(255,255,255,${(rim * 0.85).toFixed(2)})`;
+      preview.style.boxShadow = `inset 0 1.5px 1px rgba(255,255,255,${(rim * 0.9).toFixed(2)}), inset 1.5px 0 2px rgba(152,218,255,${(rim * 0.55).toFixed(2)}), inset -1.5px 0 2px rgba(255,214,166,${(rim * 0.45).toFixed(2)})`;
+
+      if (prefs.glassTextMode === 'dark') {
+        preview.style.color = 'rgba(12,26,42,0.95)';
+      } else if (prefs.glassTextMode === 'gold') {
+        preview.style.color = '#ffe8b2';
+      } else {
+        preview.style.color = '#ffffff';
+      }
+
+      if (pCity) pCity.textContent = prefs.cityName;
+      if (pName) pName.textContent = el.nextPrayerName.textContent || 'الفَجْر';
+      if (pTime) pTime.textContent = el.nextPrayerTime.textContent || '--:--';
+
+      vOpacity.textContent = `${prefs.glassOpacity}%`;
+      vRim.textContent = `${prefs.glassRim}%`;
+      vCorner.textContent = `${prefs.glassCorner}px`;
+      rOpacity.value = String(prefs.glassOpacity);
+      rRim.value = String(prefs.glassRim);
+      rCorner.value = String(prefs.glassCorner);
+
+      swatches.forEach((s) => s.classList.toggle('is-active', s.dataset.tint === prefs.glassTint));
+      textBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.textMode === prefs.glassTextMode));
+    }
+
+    function commit() {
+      savePrefs();
+      applyPreview();
+      syncNativeWidget();
+    }
+
+    swatches.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        prefs.glassTint = btn.dataset.tint;
+        commit();
+      });
+    });
+
+    textBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        prefs.glassTextMode = btn.dataset.textMode;
+        commit();
+      });
+    });
+
+    rOpacity.addEventListener('input', () => {
+      prefs.glassOpacity = Number(rOpacity.value);
+      commit();
+    });
+
+    rRim.addEventListener('input', () => {
+      prefs.glassRim = Number(rRim.value);
+      commit();
+    });
+
+    rCorner.addEventListener('input', () => {
+      prefs.glassCorner = Number(rCorner.value);
+      commit();
+    });
+
+    applyPreview();
+  }
+
   function init() {
     populateMuezzins();
     updateAdhanUI();
@@ -899,6 +1006,7 @@
     updateOffsetUI();
     renderCitiesGrid();
     bindEvents();
+    initWidgetStudio();
     registerServiceWorker();
     loadTimesForCurrentLocation();
     setInterval(updateLiveUI, 1000);
